@@ -1,11 +1,11 @@
 Name:           kiri
-Version:        1.2
+Version:        1.3
 Release:        %autorelease
 Summary:        Scrollable tiling window management for KDE Plasma
 
 License:        GPL-3.0-or-later
 URL:            https://github.com/SeniorMatt/kiri
-Source0:        https://github.com/SeniorMatt/kiri/releases/download/v1.2/kiri_1_2.tar.gz
+Source0:        https://github.com/SeniorMatt/kiri/releases/download/v1.3/kiri_1_3.tar.gz
 # SHA-256 published by the GitHub Release API for kiri_1_1.tar.gz.
 %global _vpath_srcdir effect-cpp
 
@@ -39,8 +39,8 @@ KWin build, and provides the kiri-mode command for switching between Kiri
 and the regular Plasma window-management mode.
 
 %prep
-echo 'b3dc15ce8fe5a0f48250bb08f63ab5d5bc25925864c1e7db3e5d93bb0f3b7c3c  %{SOURCE0}' | sha256sum --check --status
-%autosetup -n kiri_1_2
+echo '9f9214e60873b9bd29643751923b8b21cecd3bca4aced6d5b1c88d629edfd129  %{SOURCE0}' | sha256sum --check --status
+%autosetup -n kiri_1_3
 
 %build
 %cmake \
