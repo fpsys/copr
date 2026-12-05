@@ -94,6 +94,7 @@ test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_mirror.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_motion.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_overview.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_swipe.so
+test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 
 %files
 %{_bindir}/kiri-mode
@@ -113,6 +114,7 @@ test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_swipe.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_motion.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_overview.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_swipe.so
+%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 
 %changelog
 %autochangelog

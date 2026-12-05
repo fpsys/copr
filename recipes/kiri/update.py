@@ -38,6 +38,7 @@ STATIC_FILES = [
     "%{_mandir}/man1/kiri-mode.1*",
     "%{_mandir}/man1/niri2kiri.1*",
     "%{_licensedir}/%{name}/LICENSE",
+    "%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so",
 ]
 
 # Mapping from CMake find_package component to Fedora -devel package name,
