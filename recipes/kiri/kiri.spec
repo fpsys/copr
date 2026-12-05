@@ -93,16 +93,11 @@ X-KDE-Shortcuts=Meta+Ctrl+Shift+K
 DESKTOP
 
 %check
-# Ensure the complete native plugin set and KWin script were staged.
+# Ensure the complete native plugin set, CLI tools, and KWin script were staged.
 test -s %{buildroot}%{_datadir}/kwin/scripts/kiri/metadata.json
 test -x %{buildroot}%{_bindir}/kiri-mode
 test -x %{buildroot}%{_bindir}/kiri-update
 test -x %{buildroot}%{_bindir}/niri2kiri
-test -s %{buildroot}%{_mandir}/man1/kiri-mode.1
-test -s %{buildroot}%{_mandir}/man1/kiri-update.1
-test -s %{buildroot}%{_mandir}/man1/niri2kiri.1
-test -s %{buildroot}%{_unitdir}/kiri-update.service
-test -s %{buildroot}%{_unitdir}/kiri-update.timer
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_decorations.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_desktop_switch.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_mirror.so

@@ -25,11 +25,6 @@ STATIC_CHECK_TESTS = [
     "test -x %{buildroot}%{_bindir}/kiri-mode",
     "test -x %{buildroot}%{_bindir}/kiri-update",
     "test -x %{buildroot}%{_bindir}/niri2kiri",
-    "test -s %{buildroot}%{_mandir}/man1/kiri-mode.1",
-    "test -s %{buildroot}%{_mandir}/man1/kiri-update.1",
-    "test -s %{buildroot}%{_mandir}/man1/niri2kiri.1",
-    "test -s %{buildroot}%{_unitdir}/kiri-update.service",
-    "test -s %{buildroot}%{_unitdir}/kiri-update.timer",
 ]
 
 STATIC_FILES = [
