@@ -23,13 +23,11 @@ SPEC = Path(__file__).resolve().parent / "kiri.spec"
 STATIC_CHECK_TESTS = [
     "test -s %{buildroot}%{_datadir}/kwin/scripts/kiri/metadata.json",
     "test -x %{buildroot}%{_bindir}/kiri-mode",
-    "test -x %{buildroot}%{_bindir}/kiri-update",
     "test -x %{buildroot}%{_bindir}/niri2kiri",
 ]
 
 STATIC_FILES = [
     "%{_bindir}/kiri-mode",
-    "%{_bindir}/kiri-update",
     "%{_bindir}/niri2kiri",
     "%{_datadir}/applications/kiri-mode.desktop",
     "%{_datadir}/kwin/scripts/kiri/",
@@ -38,12 +36,7 @@ STATIC_FILES = [
     "%{_datadir}/kwin/shaders/kiri_ring_core.vert",
     "%{_datadir}/kwin/shaders/kiri_shadow_core.frag",
     "%{_mandir}/man1/kiri-mode.1*",
-    "%{_mandir}/man1/kiri-update.1*",
     "%{_mandir}/man1/niri2kiri.1*",
-    "%{_unitdir}/kiri-update.service",
-    "%{_unitdir}/kiri-update-kwin.service",
-    "%{_unitdir}/kiri-update-login.service",
-    "%{_unitdir}/kiri-update.timer",
     "%{_licensedir}/%{name}/LICENSE",
 ]
 
