@@ -42,9 +42,14 @@ jobs:
               continue
             fi
             echo "=== Checking ${recipe} ==="
-            python3 "$updater"
-            if [ "$force" = "true" ] || ! git diff --quiet -- "$spec"; then
+            if [ "$force" = "true" ]; then
+              echo "Forcing ${recipe}: skipping upstream check"
               changed_recipes+=("$recipe")
+            else
+              python3 "$updater"
+              if ! git diff --quiet -- "$spec"; then
+                changed_recipes+=("$recipe")
+              fi
             fi
           done
 
