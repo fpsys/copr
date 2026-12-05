@@ -51,3 +51,12 @@ sources/                               # gitignored; downloaded upstream archive
 ## Full guidance
 
 See `.skills/copr-recipe-maintenance/SKILL.md` for the complete maintenance playbook, including the CMake-to-Fedora package mapping table and the git workflow.
+
+## AI memory
+
+This project uses the MCP ai-memory store (`ai-memory` server) to persist context across sessions. Use `memory_store` to save important findings (spec changes, build errors, upstream release notes) and `memory_search` / `memory_list` to retrieve them later. Store key facts such as:
+
+- The current packaged upstream version (`1.3`) and its Source0/checksum
+- Build fixes applied (e.g., missing `kcm_kiri.so` in `%files`, `kf6-kglobalaccel-devel`/`kf6-kxmlgui-devel` BuildRequires)
+- CI `force` input behavior on `check-upstream.yml`
+- Any pending issues or next steps before pushing to `origin/main`
