@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import sys
@@ -14,6 +15,71 @@ from pathlib import Path
 REPOSITORY = "SeniorMatt/kiri"
 API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 SPEC = Path(__file__).resolve().parent / "kiri.spec"
+
+# ---------------------------------------------------------------------------
+# Static packaging entries (always present regardless of upstream changes)
+# ---------------------------------------------------------------------------
+
+STATIC_CHECK_TESTS = [
+    "test -s %{buildroot}%{_datadir}/kwin/scripts/kiri/metadata.json",
+    "test -x %{buildroot}%{_bindir}/kiri-mode",
+    "test -x %{buildroot}%{_bindir}/kiri-update",
+    "test -x %{buildroot}%{_bindir}/niri2kiri",
+    "test -s %{buildroot}%{_mandir}/man1/kiri-mode.1",
+    "test -s %{buildroot}%{_mandir}/man1/kiri-update.1",
+    "test -s %{buildroot}%{_mandir}/man1/niri2kiri.1",
+    "test -s %{buildroot}%{_unitdir}/kiri-update.service",
+    "test -s %{buildroot}%{_unitdir}/kiri-update.timer",
+]
+
+STATIC_FILES = [
+    "%{_bindir}/kiri-mode",
+    "%{_bindir}/kiri-update",
+    "%{_bindir}/niri2kiri",
+    "%{_datadir}/applications/kiri-mode.desktop",
+    "%{_datadir}/kwin/scripts/kiri/",
+    "%{_datadir}/kwin/shaders/kiri_corners_core.frag",
+    "%{_datadir}/kwin/shaders/kiri_ring_core.frag",
+    "%{_datadir}/kwin/shaders/kiri_ring_core.vert",
+    "%{_datadir}/kwin/shaders/kiri_shadow_core.frag",
+    "%{_mandir}/man1/kiri-mode.1*",
+    "%{_mandir}/man1/kiri-update.1*",
+    "%{_mandir}/man1/niri2kiri.1*",
+    "%{_unitdir}/kiri-update.service",
+    "%{_unitdir}/kiri-update-kwin.service",
+    "%{_unitdir}/kiri-update-login.service",
+    "%{_unitdir}/kiri-update.timer",
+    "%{_licensedir}/%{name}/LICENSE",
+]
+
+# Mapping from CMake find_package component to Fedora -devel package name,
+# used when the default prefix-based mapping is incorrect.
+COMPONENT_PACKAGE_MAP = {
+    # Qt6 components → Fedora -devel packages
+    "Qt6Core": "qt6-qtbase-devel",
+    "Qt6Gui": "qt6-qtbase-devel",
+    "Qt6Widgets": "qt6-qtbase-devel",
+    "Qt6DBus": "qt6-qttools-devel",
+    "Qt6Quick": "qt6-qtdeclarative-devel",
+    "Qt6Qml": "qt6-qtdeclarative-devel",
+    "Qt6UiTools": "qt6-qttools-devel",
+    # KWin
+    "KWin": "kwin-devel",
+    # KF6 components → Fedora -devel packages
+    "KF6Config": "kf6-kconfig-devel",
+    "KF6ConfigWidgets": "kf6-kconfigwidgets-devel",
+    "KF6CoreAddons": "kf6-kcoreaddons-devel",
+    "KF6KCMUtils": "kf6-kcmutils-devel",
+    "KF6GlobalAccel": "kf6-kglobalaccel-devel",
+    "KF6XmlGui": "kf6-kxmlgui-devel",
+}
+
+# BuildRequires that are always needed regardless of CMake contents.
+BASE_BUILD_REQUIRES = [
+    "cmake",
+    "gcc-c++",
+    "extra-cmake-modules",
+]
 
 
 def fetch_json(url: str) -> dict:
@@ -36,6 +102,151 @@ def replace_once(pattern: str, replacement: str, content: str, description: str)
     if count != 1:
         raise RuntimeError(f"Could not update {description}: expected exactly one match")
     return updated
+
+
+def parse_plugins(tar: tarfile.TarFile, root: str) -> list[str]:
+    """Scan effect-cpp/*/CMakeLists.txt for kcoreaddons_add_plugin(<name> ...)."""
+    plugins: list[str] = []
+    pattern = re.compile(r"kcoreaddons_add_plugin\(([A-Za-z_][A-Za-z0-9_]*)")
+    for member in tar.getmembers():
+        name = member.name
+        if not name.startswith(f"{root}/effect-cpp/"):
+            continue
+        if not name.endswith("CMakeLists.txt"):
+            continue
+        f = tar.extractfile(member)
+        if f is None:
+            continue
+        text = f.read().decode("utf-8", errors="replace")
+        for match in pattern.finditer(text):
+            plugins.append(match.group(1))
+    return sorted(set(plugins))
+
+
+def plugin_so_files(plugins: list[str]) -> list[str]:
+    """Convert plugin names to effect .so file paths for %files."""
+    return [
+        f"%{{_libdir}}/qt6/plugins/kwin/effects/plugins/{p}.so" for p in plugins
+    ]
+
+
+def plugin_check_tests(plugins: list[str]) -> list[str]:
+    """Convert plugin names to %check test lines."""
+    return [
+        f"test -s %{{buildroot}}%{{_libdir}}/qt6/plugins/kwin/effects/plugins/{p}.so"
+        for p in plugins
+    ]
+
+
+def parse_build_requires(tar: tarfile.TarFile, root: str) -> list[str]:
+    """Scan CMakeLists.txt for find_package(...) and derive -devel packages."""
+    packages: set[str] = set()
+    for member in tar.getmembers():
+        name = member.name
+        if not name.startswith(f"{root}/effect-cpp/"):
+            continue
+        if not name.endswith("CMakeLists.txt"):
+            continue
+        f = tar.extractfile(member)
+        if f is None:
+            continue
+        text = f.read().decode("utf-8", errors="replace")
+        # find_package(...) calls do not contain nested parens in practice.
+        for match in re.finditer(r"find_package\s*\(([^)]*)\)", text):
+            args = match.group(1).split()
+            if not args:
+                continue
+            pkg_name = args[0]
+            if "COMPONENTS" in args:
+                comp_idx = args.index("COMPONENTS")
+                components = args[comp_idx + 1 :]
+                for comp in components:
+                    mapped = component_to_package(pkg_name, comp)
+                    if mapped:
+                        packages.add(mapped)
+            else:
+                mapped = component_to_package(pkg_name, None)
+                if mapped:
+                    packages.add(mapped)
+    return sorted(packages)
+
+
+def component_to_package(cmake_pkg: str, component: str | None) -> str | None:
+    """Map a CMake find_package component to a Fedora -devel package name."""
+    if component is not None:
+        full = f"{cmake_pkg}{component}"
+        return COMPONENT_PACKAGE_MAP.get(full)
+    else:
+        # Simple find_package(<pkg>) with no COMPONENTS list.
+        if cmake_pkg == "epoxy":
+            return "libepoxy-devel"
+        return None
+
+
+def add_build_requires(content: str, new_packages: list[str]) -> str:
+    """Add missing -devel BuildRequires after the existing BuildRequires block."""
+    existing: set[str] = set()
+    for line in content.splitlines():
+        m = re.match(r"^BuildRequires:\s+(\S+)", line)
+        if m:
+            pkg = m.group(1)
+            pkg_base = re.split(r"[<>=]", pkg)[0].strip()
+            existing.add(pkg_base)
+
+    lines = content.splitlines()
+    insert_idx = None
+    for i, line in enumerate(lines):
+        if re.match(r"^BuildRequires:\s", line):
+            insert_idx = i
+
+    if insert_idx is None:
+        raise RuntimeError("No BuildRequires block found in spec")
+
+    to_add: list[str] = []
+    for pkg in new_packages:
+        pkg_base = re.split(r"[<>=]", pkg)[0].strip()
+        if pkg_base not in existing:
+            to_add.append(pkg)
+            existing.add(pkg_base)
+
+    if to_add:
+        new_lines = [f"BuildRequires:  {pkg}" for pkg in to_add]
+        lines = lines[: insert_idx + 1] + new_lines + lines[insert_idx + 1:]
+        content = "\n".join(lines)
+        if not content.endswith("\n"):
+            content += "\n"
+
+    return content
+
+
+def regenerate_check_section(content: str, plugin_tests: list[str]) -> str:
+    """Regenerate the %check section with static + plugin tests."""
+    all_tests = STATIC_CHECK_TESTS + plugin_tests
+    check_body = "\n".join(all_tests)
+    new_section = (
+        "%check\n# Ensure the complete native plugin set and KWin script were staged.\n"
+        + check_body
+        + "\n"
+    )
+
+    pattern = re.compile(r"%check.*?\n(?=%files)", re.DOTALL)
+    content, count = pattern.subn(new_section + "\n", content, count=1)
+    if count != 1:
+        raise RuntimeError("Could not regenerate %check section: expected exactly one match")
+    return content
+
+
+def regenerate_files_section(content: str, plugin_files: list[str]) -> str:
+    """Regenerate the %files section with static + plugin files."""
+    all_files = STATIC_FILES + plugin_files
+    files_body = "\n".join(all_files)
+    new_section = "%files\n" + files_body + "\n"
+
+    pattern = re.compile(r"%files.*?\n(?=%changelog)", re.DOTALL)
+    content, count = pattern.subn(new_section + "\n", content, count=1)
+    if count != 1:
+        raise RuntimeError("Could not regenerate %files section: expected exactly one match")
+    return content
 
 
 def main() -> int:
@@ -66,22 +277,32 @@ def main() -> int:
     archive = download(archive_url)
     digest = hashlib.sha256(archive).hexdigest()
 
-    # Validate the archive before changing packaging metadata. Kiri's RPM build
-    # requires both the KWin script payload and the native CMake project.
-    import io
-
+    # Validate and parse the archive.
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         members = tar.getmembers()
         roots = {member.name.split("/", 1)[0] for member in members if member.name}
         if len(roots) != 1:
             raise RuntimeError(f"Expected one top-level archive directory; found {sorted(roots)!r}")
         root = next(iter(roots))
-        required = {f"{root}/effect-cpp/CMakeLists.txt", f"{root}/package/metadata.json", f"{root}/kiri-mode"}
+        required = {
+            f"{root}/effect-cpp/CMakeLists.txt",
+            f"{root}/package/metadata.json",
+            f"{root}/kiri-mode",
+        }
         present = {member.name for member in members}
         missing = required - present
         if missing:
             raise RuntimeError(f"Release archive is missing required Kiri files: {sorted(missing)!r}")
 
+        # Phase 2: detect effect plugins from CMake.
+        plugins = parse_plugins(tar, root)
+        plugin_files = plugin_so_files(plugins)
+        plugin_tests = plugin_check_tests(plugins)
+
+        # Phase 3: detect BuildRequires from CMake.
+        cmake_build_requires = parse_build_requires(tar, root)
+
+    # Update spec: Version, Source0, checksum, autosetup.
     content = replace_once(r"^Version:\s*\S+[ \t]*$", f"Version:        {version}", content, "Version")
     content = replace_once(r"^Source0:\s*\S+[ \t]*$", f"Source0:        {archive_url}", content, "Source0")
     content = replace_once(
@@ -94,11 +315,20 @@ def main() -> int:
         r"^%autosetup -n \S+[ \t]*$", f"%autosetup -n {root}", content, "autosetup directory"
     )
 
+    # Phase 3: add missing BuildRequires detected from CMake.
+    content = add_build_requires(content, cmake_build_requires)
+
+    # Phase 2: regenerate %check and %files sections.
+    content = regenerate_check_section(content, plugin_tests)
+    content = regenerate_files_section(content, plugin_files)
+
     SPEC.write_text(content, encoding="utf-8")
     print(f"Updated Kiri spec: {current_version} -> {version}")
     print(f"Release asset: {asset['name']}")
     print(f"SHA-256: {digest}")
     print(f"Archive root: {root}")
+    print(f"Detected plugins: {plugins}")
+    print(f"Detected BuildRequires: {cmake_build_requires}")
     return 0
 
 
