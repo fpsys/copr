@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force build even if already up to date (bypass up-to-date check)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,6 +30,7 @@ jobs:
       - name: Check upstream releases and update RPM specs
         id: update
         run: |
+          force="${{ github.event.inputs.force }}"
           changed_recipes=()
           for dir in recipes/*/; do
             [ -d "$dir" ] || continue
@@ -36,7 +43,7 @@ jobs:
             fi
             echo "=== Checking ${recipe} ==="
             python3 "$updater"
-            if ! git diff --quiet -- "$spec"; then
+            if [ "$force" = "true" ] || ! git diff --quiet -- "$spec"; then
               changed_recipes+=("$recipe")
             fi
           done
@@ -49,7 +56,7 @@ jobs:
           fi
 
       - name: Configure COPR credentials
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: |
@@ -62,14 +69,14 @@ jobs:
           chmod 600 "$HOME/.config/copr"
 
       - name: Install COPR CLI
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/copr-venv"
           "$RUNNER_TEMP/copr-venv/bin/pip" install --disable-pip-version-check copr-cli
           echo "$RUNNER_TEMP/copr-venv/bin" >> "$GITHUB_PATH"
 
       - name: Commit updated specs and submit COPR builds
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
         env:
           COPR_PROJECT: ${{ vars.COPR_PROJECT }}
           REPOSITORY: ${{ github.repository }}
@@ -119,10 +126,13 @@ jobs:
           for recipe in $CHANGED_RECIPES; do
             spec="recipes/${recipe}/${recipe}.spec"
             version="$(sed -n 's/^Version:[[:space:]]*//p' "$spec")"
-            git add "$spec"
-            git commit -m "chore(${recipe}): package ${recipe} ${version}"
-            git push
             sha="$(git rev-parse HEAD)"
+            if ! git diff --quiet -- "$spec"; then
+              git add "$spec"
+              git commit -m "chore(${recipe}): package ${recipe} ${version}"
+              git push
+              sha="$(git rev-parse HEAD)"
+            fi
 
             copr-cli buildscm \
               --clone-url "https://github.com/${REPOSITORY}.git" \
