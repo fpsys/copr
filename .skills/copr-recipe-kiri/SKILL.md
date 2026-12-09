@@ -72,9 +72,9 @@ BuildRequires:  qt6-qttools-devel
 ## CI Force Build
 
 `check-upstream.yml` supports a `workflow_dispatch` `force` boolean input. When `force=true`:
-- `update.py` is skipped (no GitHub API call, avoiding anonymous rate-limit 403s)
-- Recipes are built from the current spec regardless of version
-- If no spec diff exists, no empty commit is created; COPR build submits from current HEAD
+- `update.py` still runs first (authenticated via `GITHUB_TOKEN`; anonymous runner-IP calls hit the shared 60 req/hr rate limit and 403), so a forced run picks up and commits new upstream releases
+- Recipes are built regardless of whether the spec changed
+- If no spec diff exists, no empty commit is created; the step logs this and the COPR build submits from current HEAD
 
 ## Git Workflow
 

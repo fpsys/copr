@@ -26,7 +26,7 @@ sources/                               # gitignored; downloaded upstream archive
   python3 -m py_compile recipes/kiri/update.py
   ```
 
-- Force a CI rebuild without touching GitHub API:
+- Force a CI update + rebuild (checks upstream first, builds even if already up to date):
   Use the `workflow_dispatch` `force` input on "Check upstream releases".
 
 ## Rules

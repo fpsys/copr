@@ -25,10 +25,12 @@ Each recipe is self-contained under `recipes/<name>/`. The workflow loops over `
 
 `check-upstream.yml` supports a `workflow_dispatch` `force` boolean input (default `false`).
 
-- `force=true`: skips `update.py` entirely (no GitHub API call, avoiding anonymous rate-limit 403s) and rebuilds every recipe from the current spec. Use this to force a rebuild when no version bump is needed.
+- `force=true`: still runs `update.py` first (so a forced run picks up and commits a new upstream release), then builds every recipe even if its spec did not change. Use this to force a rebuild when no version bump is needed.
 - `force=false` (default): runs `update.py`; only recipes whose spec actually changed are built.
 
-When forcing with no spec diff, the commit step skips creating an empty commit and submits the COPR SCM build from the current HEAD.
+When forcing with no spec diff, the commit step logs `No spec changes … building HEAD … without committing`, skips creating an empty commit, and submits the COPR SCM build from the current HEAD.
+
+The workflow passes `GITHUB_TOKEN` to `update.py`, which sends it as a `Bearer` header. Anonymous calls from GitHub-hosted runners share a 60 req/hr rate-limit pool and intermittently failed with `HTTP Error 403`, aborting the job before any update could be committed. Do not reintroduce skipping `update.py` to dodge the API — authenticate instead.
 
 ## Non-Negotiable Spec & Updater Invariants
 

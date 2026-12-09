@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 import tarfile
@@ -24,6 +25,9 @@ STATIC_CHECK_TESTS = [
     "test -s %{buildroot}%{_datadir}/kwin/scripts/kiri/metadata.json",
     "test -x %{buildroot}%{_bindir}/kiri-mode",
     "test -x %{buildroot}%{_bindir}/niri2kiri",
+    # Manually added to the spec after a missing-kcm_kiri.so build failure;
+    # without it here, %check regeneration silently dropped the test.
+    "test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so",
 ]
 
 STATIC_FILES = [
@@ -72,10 +76,18 @@ BASE_BUILD_REQUIRES = [
 
 
 def fetch_json(url: str) -> dict:
-    request = urllib.request.Request(
-        url,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "kiri-copr-release-check"},
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "kiri-copr-release-check",
+    }
+    # CI injects GITHUB_TOKEN. Authenticated requests get their own
+    # rate-limit bucket instead of the 60 req/hr anonymous pool shared
+    # across GitHub-hosted runner IPs, which caused 403 failures that
+    # aborted the workflow before any spec update could be committed.
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
