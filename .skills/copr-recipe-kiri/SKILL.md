@@ -68,6 +68,7 @@ BuildRequires:  qt6-qttools-devel
 | `FeatureSummary: REQUIRED package(s) are missing: KF6` | `find_package(KF6 COMPONENTS ...)` in `config/` subdirectory resets `KF6_FOUND` when components missing | Added `kf6-kglobalaccel-devel` and `kf6-kxmlgui-devel` BuildRequires |
 | `File must begin with "/": *` | `%{_unitdir}` macro not defined in Copr mock buildroot | Removed all systemd unit references entirely |
 | `error: File must begin with "/": %{_unitdir}/kiri-update.service` | Same as above | Removed `kiri-update.service` and related units |
+| `Bad exit status (%check)` on `test -s …/configs/kcm_kiri.so` (1.4, COPR 11459912 + local mock) | 1.4 `config/CMakeLists.txt` also requires KF6 I18n; without `kf6-ki18n-devel` it warns "skipping Kiri's settings page" and never builds the KCM. Upstream finds it via a `foreach(_mod … I18n) find_package(KF6${_mod})` loop the updater originally missed | Added `kf6-ki18n-devel` BuildRequires + `KF6I18n` map entry; `update.py` now expands foreach/find_package loops |
 
 ## CI Force Build
 

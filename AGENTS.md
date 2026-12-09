@@ -7,6 +7,7 @@ This repository packages [Kiri](https://github.com/SeniorMatt/kiri) (scrollable 
 ```text
 .github/workflows/check-upstream.yml   # Scheduled + manual upstream release checker
 .skills/copr-recipe-maintenance/       # Agent skill for this repo
+.skills/copr-recipe-offline-testing/   # Offline testing: temp copies, workflow sim, distrobox/mock
 recipes/kiri/
   kiri.spec                            # RPM spec (%autorelease, %autochangelog)
   update.py                            # Upstream checker & spec updater (auto-generates %files/%check/BuildRequires)
@@ -28,6 +29,22 @@ sources/                               # gitignored; downloaded upstream archive
 
 - Force a CI update + rebuild (checks upstream first, builds even if already up to date):
   Use the `workflow_dispatch` `force` input on "Check upstream releases".
+
+## Testing locally first — agents are incentivized to do this
+
+Agents are incentivized — expected — to test locally **before** fixing, pushing, or
+dispatching CI, following `.skills/copr-recipe-offline-testing/SKILL.md`:
+
+- Work in disposable copies under `/tmp/opencode/` (shared with distrobox) and throwaway
+  git repos — never experiment in the repo tree, never run the real `copr-cli` locally.
+- Climb the fidelity ladder as far as the change requires: static checks → updater dry-run
+  in a temp copy → workflow-script simulation (stubbed updater/`copr-cli`, local bare remote)
+  → distrobox `mock --rebuild` per **live** COPR chroot (L3b, same mock+chroots as COPR builders),
+  in the one shared `test-copr` distrobox used for every package in this repo (no per-package boxes).
+- State the fidelity level actually reached in the report; never claim "COPR-verified"
+  below L3b/L4. If a level is unreachable, say which and why.
+- CI dispatch (`force=true`) is the final proof, not the test method — the maintainer pushes,
+  then the bot commits/builds.
 
 ## Rules
 

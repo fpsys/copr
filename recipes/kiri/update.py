@@ -64,6 +64,7 @@ COMPONENT_PACKAGE_MAP = {
     "KF6CoreAddons": "kf6-kcoreaddons-devel",
     "KF6KCMUtils": "kf6-kcmutils-devel",
     "KF6GlobalAccel": "kf6-kglobalaccel-devel",
+    "KF6I18n": "kf6-ki18n-devel",
     "KF6XmlGui": "kf6-kxmlgui-devel",
 }
 
@@ -152,6 +153,24 @@ def parse_build_requires(tar: tarfile.TarFile, root: str) -> list[str]:
         if f is None:
             continue
         text = f.read().decode("utf-8", errors="replace")
+        # Upstream's config/CMakeLists.txt finds KF6 modules in a loop:
+        #   foreach(_mod KCMUtils ... I18n) find_package(KF6${_mod} QUIET)
+        # Expand that pattern so every module maps to its -devel package
+        # (missing KF6I18n in 1.4 silently skipped building kcm_kiri.so).
+        for foreach_match in re.finditer(
+            r"foreach\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s+([^)]*)\)", text
+        ):
+            var = foreach_match.group(1)
+            items = foreach_match.group(2).split()
+            for pkg_match in re.finditer(
+                r"find_package\s*\(\s*([A-Za-z0-9_]*)\$\{" + re.escape(var) + r"\}",
+                text,
+            ):
+                prefix = pkg_match.group(1)
+                for item in items:
+                    mapped = COMPONENT_PACKAGE_MAP.get(f"{prefix}{item}")
+                    if mapped:
+                        packages.add(mapped)
         # find_package(...) calls do not contain nested parens in practice.
         for match in re.finditer(r"find_package\s*\(([^)]*)\)", text):
             args = match.group(1).split()

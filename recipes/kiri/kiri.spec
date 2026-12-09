@@ -19,6 +19,7 @@ BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kcmutils-devel
 BuildRequires:  kf6-kconfigwidgets-devel
 BuildRequires:  kf6-kglobalaccel-devel
+BuildRequires:  kf6-ki18n-devel
 BuildRequires:  kf6-kxmlgui-devel
 BuildRequires:  libepoxy-devel
 BuildRequires:  libdrm-devel

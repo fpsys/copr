@@ -32,6 +32,8 @@ When forcing with no spec diff, the commit step logs `No spec changes … buildi
 
 The workflow passes `GITHUB_TOKEN` to `update.py`, which sends it as a `Bearer` header. Anonymous calls from GitHub-hosted runners share a 60 req/hr rate-limit pool and intermittently failed with `HTTP Error 403`, aborting the job before any update could be committed. Do not reintroduce skipping `update.py` to dodge the API — authenticate instead.
 
+Before pushing any fix, test offline per `.skills/copr-recipe-offline-testing/SKILL.md` (temp-copy dry-runs, workflow simulation, distrobox/mock at COPR fidelity) and report the fidelity level reached.
+
 ## Non-Negotiable Spec & Updater Invariants
 
 1. **Always keep `%changelog` above `%autochangelog`**:
@@ -86,6 +88,7 @@ When a new release adds files (new CLI tools, man pages, systemd units, effects)
 | KF6 | CoreAddons | kf6-kcoreaddons-devel |
 | KF6 | KCMUtils | kf6-kcmutils-devel |
 | KF6 | GlobalAccel | kf6-kglobalaccel-devel |
+| KF6 | I18n | kf6-ki18n-devel |
 | KF6 | XmlGui | kf6-kxmlgui-devel |
 | epoxy | — | libepoxy-devel |
 
