@@ -1,11 +1,11 @@
 Name:           kiri
-Version:        1.3
+Version:        1.4
 Release:        %autorelease
 Summary:        Scrollable tiling window management for KDE Plasma
 
 License:        GPL-3.0-or-later
 URL:            https://github.com/SeniorMatt/kiri
-Source0:        https://github.com/SeniorMatt/kiri/releases/download/v1.3/kiri_1_3.tar.gz
+Source0:        https://github.com/SeniorMatt/kiri/releases/download/v1.4/kiri_1_4.tar.gz
 # SHA-256 published by the GitHub Release API for kiri_1_1.tar.gz.
 %global _vpath_srcdir effect-cpp
 
@@ -41,8 +41,8 @@ KWin build, and provides the kiri-mode command for switching between Kiri
 and the regular Plasma window-management mode.
 
 %prep
-echo '9f9214e60873b9bd29643751923b8b21cecd3bca4aced6d5b1c88d629edfd129  %{SOURCE0}' | sha256sum --check --status
-%autosetup -n kiri_1_3
+echo '9c3ba9c5b09015d3f126e207c43f252cf726392d2def4e7d8acf9da2d4fdee94  %{SOURCE0}' | sha256sum --check --status
+%autosetup -n kiri_1_4
 
 %build
 %cmake \
@@ -84,17 +84,17 @@ X-KDE-Shortcuts=Meta+Ctrl+Shift+K
 DESKTOP
 
 %check
-# Ensure the complete native plugin set, CLI tools, and KWin script were staged.
+# Ensure the complete native plugin set and KWin script were staged.
 test -s %{buildroot}%{_datadir}/kwin/scripts/kiri/metadata.json
 test -x %{buildroot}%{_bindir}/kiri-mode
 test -x %{buildroot}%{_bindir}/niri2kiri
+test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_decorations.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_desktop_switch.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_mirror.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_motion.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_overview.so
 test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_swipe.so
-test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 
 %files
 %{_bindir}/kiri-mode
@@ -108,13 +108,13 @@ test -s %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 %{_mandir}/man1/kiri-mode.1*
 %{_mandir}/man1/niri2kiri.1*
 %{_licensedir}/%{name}/LICENSE
+%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_decorations.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_desktop_switch.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_mirror.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_motion.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_overview.so
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kiri_swipe.so
-%{_libdir}/qt6/plugins/kwin/effects/configs/kcm_kiri.so
 
 %changelog
 %autochangelog
