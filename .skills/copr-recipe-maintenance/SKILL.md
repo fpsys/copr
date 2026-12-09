@@ -27,6 +27,7 @@ Each recipe is self-contained under `recipes/<name>/`. The workflow loops over `
 
 - `force=true`: still runs `update.py` first (so a forced run picks up and commits a new upstream release), then builds every recipe even if its spec did not change. Use this to force a rebuild when no version bump is needed.
 - `force=false` (default): runs `update.py`; only recipes whose spec actually changed are built.
+- `force_update=true`: passes `FORCE_UPDATE=true` to `update.py`, which bypasses its already-up-to-date early return and **regenerates** `BuildRequires:`/`%check`/`%files` for the current version. Use after fixing a detector in `update.py` (e.g. the 1.4 `kf6-ki18n-devel` miss): without it, a same-version spec is never regenerated, so detector fixes cannot be committed by CI without a version bump or a manual spec edit. Any resulting diff is committed/pushed by the bot like a version bump; `force_update` also builds even when regeneration changes nothing. Locally: `python3 update.py --force`.
 
 When forcing with no spec diff, the commit step logs `No spec changes … building HEAD … without committing`, skips creating an empty commit, and submits the COPR SCM build from the current HEAD.
 

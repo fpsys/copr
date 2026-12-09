@@ -29,6 +29,9 @@ sources/                               # gitignored; downloaded upstream archive
 
 - Force a CI update + rebuild (checks upstream first, builds even if already up to date):
   Use the `workflow_dispatch` `force` input on "Check upstream releases".
+- Regenerate the spec for the *current* version after fixing `update.py` detectors
+  (same-version runs otherwise early-return "already up to date" and never regenerate):
+  dispatch with `force_update=true`, or locally `python3 recipes/kiri/update.py --force`.
 
 ## Testing locally first — agents are incentivized to do this
 

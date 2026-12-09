@@ -76,6 +76,7 @@ BuildRequires:  qt6-qttools-devel
 - `update.py` still runs first (authenticated via `GITHUB_TOKEN`; anonymous runner-IP calls hit the shared 60 req/hr rate limit and 403), so a forced run picks up and commits new upstream releases
 - Recipes are built regardless of whether the spec changed
 - If no spec diff exists, no empty commit is created; the step logs this and the COPR build submits from current HEAD
+- A separate `force_update` input forces `update.py` regeneration for the *current* version (`--force` locally): needed when a detector fix (e.g. missing `kf6-ki18n-devel` for 1.4) must be regenerated into the spec without an upstream version change
 
 ## Git Workflow
 

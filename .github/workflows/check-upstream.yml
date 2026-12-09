@@ -10,6 +10,11 @@ on:
         required: false
         type: boolean
         default: false
+      force_update:
+        description: 'Force update.py to regenerate the spec even if the version is unchanged (e.g. after fixing its detectors)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,8 +38,13 @@ jobs:
           # Authenticated GitHub API calls avoid the 60 req/hr anonymous
           # rate limit shared across GitHub-hosted runner IPs (403s).
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # When true, update.py regenerates BuildRequires/%check/%files
+          # even if the upstream version already matches the spec, so
+          # detector fixes commit a diff without a version bump.
+          FORCE_UPDATE: ${{ inputs.force_update }}
         run: |
           force="${{ github.event.inputs.force }}"
+          force_update="${{ inputs.force_update }}"
           changed_recipes=()
           for dir in recipes/*/; do
             [ -d "$dir" ] || continue
@@ -51,7 +61,7 @@ jobs:
             # Skipping it meant a forced run could never pick up (and
             # commit) a new upstream release.
             python3 "$updater"
-            if [ "$force" = "true" ]; then
+            if [ "$force" = "true" ] || [ "$force_update" = "true" ]; then
               changed_recipes+=("$recipe")
             elif ! git diff --quiet -- "$spec"; then
               changed_recipes+=("$recipe")
@@ -66,7 +76,7 @@ jobs:
           fi
 
       - name: Configure COPR credentials
-        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true' || github.event.inputs.force_update == 'true'
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: |
@@ -79,14 +89,14 @@ jobs:
           chmod 600 "$HOME/.config/copr"
 
       - name: Install COPR CLI
-        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true' || github.event.inputs.force_update == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/copr-venv"
           "$RUNNER_TEMP/copr-venv/bin/pip" install --disable-pip-version-check copr-cli
           echo "$RUNNER_TEMP/copr-venv/bin" >> "$GITHUB_PATH"
 
       - name: Commit updated specs and submit COPR builds
-        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true'
+        if: steps.update.outputs.changed == 'true' || github.event.inputs.force == 'true' || github.event.inputs.force_update == 'true'
         env:
           COPR_PROJECT: ${{ vars.COPR_PROJECT }}
           REPOSITORY: ${{ github.repository }}

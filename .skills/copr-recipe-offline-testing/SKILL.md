@@ -72,6 +72,15 @@ Assert explicitly — a clean exit is not enough:
 - Archive members the spec deliberately excludes (e.g. kiri's `kiri-update`,
   systemd units) are still excluded; new shippables are a human decision.
 
+Also regression-test forced regeneration (the same-version blind spot: a
+detector fix cannot land via CI if `update.py` early-returns "already up to
+date"): in a temp copy with the version unchanged, delete one detected line
+(e.g. a `BuildRequires:`), confirm a plain run leaves it missing, then run
+with `--force` (and once with `FORCE_UPDATE=true`) and confirm it is restored.
+On an already-correct spec, `--force` must produce a zero diff — if it
+doesn't, the generator and the committed spec have drifted; fix the
+generator's static lists, not the spec by hand.
+
 For token handling, unit-test `fetch_json()` with a stubbed
 `urllib.request.urlopen` that captures request headers: assert no
 `Authorization` anonymously and `Bearer …` from `GITHUB_TOKEN`/`GH_TOKEN`.

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Update kiri.spec from the latest stable Kiri GitHub release."""
+"""Update kiri.spec from the latest stable Kiri GitHub release.
+
+Pass --force (or set FORCE_UPDATE=true, as CI's force_update input does)
+to regenerate BuildRequires/%check/%files even when the packaged version
+already matches upstream — needed after fixing a detector in this script.
+"""
 
 from __future__ import annotations
 
@@ -74,6 +79,23 @@ BASE_BUILD_REQUIRES = [
     "gcc-c++",
     "extra-cmake-modules",
 ]
+
+
+def force_regenerate() -> bool:
+    """Regenerate spec sections even when the version already matches.
+
+    Without this, fixing a detector in this script (e.g. a missing
+    BuildRequires mapping) could never fix the *current* packaged
+    version: the already-up-to-date early return in main() runs before
+    any regeneration. Enabled via --force or FORCE_UPDATE (CI's
+    force_update workflow input).
+    """
+    unknown = set(sys.argv[1:]) - {"--force"}
+    if unknown:
+        raise RuntimeError(f"Unknown arguments: {sorted(unknown)!r} (expected only --force)")
+    if "--force" in sys.argv[1:]:
+        return True
+    return os.environ.get("FORCE_UPDATE", "").strip().lower() in ("1", "true", "yes")
 
 
 def fetch_json(url: str) -> dict:
@@ -281,9 +303,12 @@ def main() -> int:
     if not current_match:
         raise RuntimeError("Version field not found in kiri.spec")
     current_version = current_match.group(1)
-    if version == current_version:
-        print(f"Kiri is already up to date ({version}).")
+    forced = force_regenerate()
+    if version == current_version and not forced:
+        print(f"Kiri is already up to date ({version}). Pass --force to regenerate the spec anyway.")
         return 0
+    if version == current_version:
+        print(f"Kiri {version} is current, but regeneration was forced: rebuilding spec sections.")
 
     assets = [asset for asset in release.get("assets", []) if asset.get("name", "").endswith(".tar.gz")]
     if len(assets) != 1:
@@ -343,7 +368,10 @@ def main() -> int:
     content = regenerate_files_section(content, plugin_files)
 
     SPEC.write_text(content, encoding="utf-8")
-    print(f"Updated Kiri spec: {current_version} -> {version}")
+    if version == current_version:
+        print(f"Regenerated Kiri spec for {version} (forced; no version change)")
+    else:
+        print(f"Updated Kiri spec: {current_version} -> {version}")
     print(f"Release asset: {asset['name']}")
     print(f"SHA-256: {digest}")
     print(f"Archive root: {root}")
