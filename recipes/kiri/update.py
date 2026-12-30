@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update kiri.spec from the latest stable Kiri GitHub release.
+"""Update kiri.spec from the latest stable Kiri GitLab release.
 
 Pass --force (or set FORCE_UPDATE=true, as CI's force_update input does)
 to regenerate BuildRequires/%check/%files even when the packaged version
@@ -15,11 +15,17 @@ import os
 import re
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-REPOSITORY = "SeniorMatt/kiri"
-API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+REPOSITORY = "SeniorMatthew/kiri"
+# GitLab project path must be URL-encoded (%2F) for the API v4 endpoints.
+PROJECT_ID = urllib.parse.quote(REPOSITORY, safe="")
+RELEASES_URL = (
+    f"https://gitlab.com/api/v4/projects/{PROJECT_ID}/releases"
+    "?order_by=released_at&sort=desc&per_page=20"
+)
 SPEC = Path(__file__).resolve().parent / "kiri.spec"
 
 # ---------------------------------------------------------------------------
@@ -98,21 +104,33 @@ def force_regenerate() -> bool:
     return os.environ.get("FORCE_UPDATE", "").strip().lower() in ("1", "true", "yes")
 
 
-def fetch_json(url: str) -> dict:
+def fetch_json(url: str):
     headers = {
-        "Accept": "application/vnd.github+json",
+        "Accept": "application/json",
         "User-Agent": "kiri-copr-release-check",
     }
-    # CI injects GITHUB_TOKEN. Authenticated requests get their own
-    # rate-limit bucket instead of the 60 req/hr anonymous pool shared
-    # across GitHub-hosted runner IPs, which caused 403 failures that
-    # aborted the workflow before any spec update could be committed.
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    # The upstream project is public, so anonymous API calls work for the
+    # daily check. GITLAB_TOKEN is optional: set it (read_api scope) only
+    # if anonymous rate limits ever bite; never required.
+    token = os.environ.get("GITLAB_TOKEN")
     if token:
-        headers["Authorization"] = f"Bearer {token}"
+        headers["PRIVATE-TOKEN"] = token
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
+
+
+def latest_release(releases: object) -> dict:
+    """Pick the newest non-upcoming release from a GitLab releases list."""
+    if not isinstance(releases, list) or not releases:
+        raise RuntimeError("GitLab releases endpoint returned no releases")
+    stable = [r for r in releases if isinstance(r, dict) and not r.get("upcoming_release")]
+    if not stable:
+        raise RuntimeError("GitLab releases endpoint returned no stable release")
+    # Do not trust list order alone: sort by released_at (ISO-8601, lexical
+    # order matches chronological order for GitLab's UTC timestamps).
+    stable.sort(key=lambda r: str(r.get("released_at") or ""), reverse=True)
+    return stable[0]
 
 
 def download(url: str) -> bytes:
@@ -292,7 +310,7 @@ def regenerate_files_section(content: str, plugin_files: list[str]) -> str:
 
 
 def main() -> int:
-    release = fetch_json(API_URL)
+    release = latest_release(fetch_json(RELEASES_URL))
     tag = release.get("tag_name", "")
     version = tag.removeprefix("v")
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", version):
@@ -310,17 +328,43 @@ def main() -> int:
     if version == current_version:
         print(f"Kiri {version} is current, but regeneration was forced: rebuilding spec sections.")
 
-    assets = [asset for asset in release.get("assets", []) if asset.get("name", "").endswith(".tar.gz")]
+    # GitLab exposes release files under assets.links (name/url/
+    # direct_asset_url/link_type). The tarball is the link_type=package
+    # entry; do NOT use assets.sources (GitLab auto-archives with a
+    # different layout). The .tar.gz.sha256 link is a checksum (other).
+    links = (release.get("assets") or {}).get("links") or []
+    tar_links = [link for link in links if str(link.get("name", "")).endswith(".tar.gz")]
+    package_links = [link for link in tar_links if link.get("link_type") == "package"]
+    assets = package_links or tar_links
     if len(assets) != 1:
         names = [asset.get("name") for asset in assets]
         raise RuntimeError(f"Expected exactly one .tar.gz release asset; found {names!r}")
 
     asset = assets[0]
-    archive_url = asset.get("browser_download_url")
+    archive_url = asset.get("direct_asset_url") or asset.get("url")
     if not archive_url:
-        raise RuntimeError("Release archive has no browser_download_url")
+        raise RuntimeError("Release archive has no direct_asset_url or url")
     archive = download(archive_url)
     digest = hashlib.sha256(archive).hexdigest()
+
+    # Fail closed unless the downloaded archive matches the checksum
+    # published with the release (upstream does the same in kiri-update).
+    sha_links = [
+        link for link in links if str(link.get("name", "")).endswith(".tar.gz.sha256")
+    ]
+    if len(sha_links) != 1:
+        names = [link.get("name") for link in sha_links]
+        raise RuntimeError(f"Expected exactly one .tar.gz.sha256 link; found {names!r}")
+    sha_url = sha_links[0].get("direct_asset_url") or sha_links[0].get("url")
+    if not sha_url:
+        raise RuntimeError("Checksum link has no direct_asset_url or url")
+    fields = download(sha_url).decode("utf-8", errors="strict").split()
+    if not fields or not re.fullmatch(r"[0-9a-f]{64}", fields[0]):
+        raise RuntimeError("Published .sha256 file has no leading SHA-256 digest")
+    if fields[0] != digest:
+        raise RuntimeError(
+            f"Archive SHA-256 {digest} does not match published checksum {fields[0]}"
+        )
 
     # Validate and parse the archive.
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
@@ -350,6 +394,12 @@ def main() -> int:
     # Update spec: Version, Source0, checksum, autosetup.
     content = replace_once(r"^Version:\s*\S+[ \t]*$", f"Version:        {version}", content, "Version")
     content = replace_once(r"^Source0:\s*\S+[ \t]*$", f"Source0:        {archive_url}", content, "Source0")
+    # Source1 is the full-tree GitLab archive at the same tag, carried in
+    # the SRPM for archival/recovery only (never unpacked by the build).
+    full_archive_url = f"https://gitlab.com/{REPOSITORY}/-/archive/{tag}/kiri-{tag}.tar.gz"
+    content = replace_once(
+        r"^Source1:\s*\S+[ \t]*$", f"Source1:        {full_archive_url}", content, "Source1"
+    )
     content = replace_once(
         r"^echo '[0-9a-f]{64}  %\{SOURCE0\}' \| sha256sum --check --status$",
         f"echo '{digest}  %{{SOURCE0}}' | sha256sum --check --status",

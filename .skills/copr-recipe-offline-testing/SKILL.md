@@ -55,10 +55,10 @@ git diff --check
 
 ## L1 — Updater dry-run in a temp copy
 
-Run the updater **only in the copy**, authenticated, then diff against the repo spec:
+Run the updater **only in the copy**, then diff against the repo spec:
 
 ```bash
-GH_TOKEN="$(gh auth token)" python3 "$WORK/<pkg>/update.py"
+python3 "$WORK/<pkg>/update.py"  # public GitLab upstream: no token needed
 git diff --no-index recipes/<pkg>/<pkg>.spec "$WORK/<pkg>/<pkg>.spec" || true
 ```
 
@@ -82,8 +82,8 @@ doesn't, the generator and the committed spec have drifted; fix the
 generator's static lists, not the spec by hand.
 
 For token handling, unit-test `fetch_json()` with a stubbed
-`urllib.request.urlopen` that captures request headers: assert no
-`Authorization` anonymously and `Bearer …` from `GITHUB_TOKEN`/`GH_TOKEN`.
+`urllib.request.urlopen` that captures request headers: assert no auth
+header anonymously and `PRIVATE-TOKEN: …` from `GITLAB_TOKEN` when set.
 Never print, log, or commit the token itself.
 
 ## L2 — Workflow simulation in a throwaway git repo

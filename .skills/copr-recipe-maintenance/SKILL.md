@@ -31,7 +31,7 @@ Each recipe is self-contained under `recipes/<name>/`. The workflow loops over `
 
 When forcing with no spec diff, the commit step logs `No spec changes … building HEAD … without committing`, skips creating an empty commit, and submits the COPR SCM build from the current HEAD.
 
-The workflow passes `GITHUB_TOKEN` to `update.py`, which sends it as a `Bearer` header. Anonymous calls from GitHub-hosted runners share a 60 req/hr rate-limit pool and intermittently failed with `HTTP Error 403`, aborting the job before any update could be committed. Do not reintroduce skipping `update.py` to dodge the API — authenticate instead.
+The workflow passes an optional `GITLAB_TOKEN` to `update.py`, which sends it as a `PRIVATE-TOKEN` header when set. Kiri's upstream is a public GitLab project, so anonymous calls are fine for the daily check (the old GitHub API needed `GITHUB_TOKEN` to avoid shared runner-IP 403s). Do not reintroduce skipping `update.py` to dodge the API — always run the updater first.
 
 Before pushing any fix, test offline per `.skills/copr-recipe-offline-testing/SKILL.md` (temp-copy dry-runs, workflow simulation, distrobox/mock at COPR fidelity) and report the fidelity level reached.
 

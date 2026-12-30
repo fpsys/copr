@@ -9,11 +9,12 @@ This skill contains kiri-specific details for maintaining the COPR package. For 
 
 ## Current Packaged Version
 
-- **Version:** 1.3
-- **Upstream:** https://github.com/SeniorMatt/kiri
-- **Source0:** https://github.com/SeniorMatt/kiri/releases/download/v1.3/kiri_1_3.tar.gz
-- **SHA-256:** 9f9214e60873b9bd29643751923b8b21cecd3bca4aced6d5b1c88d629edfd129
-- **Archive root:** `kiri_1_3`
+- **Version:** 1.7.1
+- **Upstream:** https://gitlab.com/SeniorMatthew/kiri (moved from GitHub `SeniorMatt/kiri` after a "spam" takedown; GitHub repo is 404)
+- **Source0:** https://gitlab.com/SeniorMatthew/kiri/-/releases/v1.7.1/downloads/kiri_1_7_1.tar.gz
+- **SHA-256:** 011797a209123721cf77a7322b8f8969159a9ca97d0c55301720b422da09f22d (also published as `kiri_1_7_1.tar.gz.sha256` with the release; `update.py` verifies against it)
+- **Archive root:** `kiri_1_7_1`
+- **Source1 (archival only):** `https://gitlab.com/SeniorMatthew/kiri/-/archive/v1.7.1/kiri-v1.7.1.tar.gz` — full tree except `.git`, carried in the SRPM so the complete source survives any future upstream takedown; never unpacked/used by the build (`%autosetup` uses Source0 only)
 
 ## BuildRequires (Fedora 45)
 
@@ -28,6 +29,7 @@ BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kcmutils-devel
 BuildRequires:  kf6-kconfigwidgets-devel
 BuildRequires:  kf6-kglobalaccel-devel
+BuildRequires:  kf6-ki18n-devel
 BuildRequires:  kf6-kxmlgui-devel
 BuildRequires:  libepoxy-devel
 BuildRequires:  libdrm-devel
@@ -73,7 +75,7 @@ BuildRequires:  qt6-qttools-devel
 ## CI Force Build
 
 `check-upstream.yml` supports a `workflow_dispatch` `force` boolean input. When `force=true`:
-- `update.py` still runs first (authenticated via `GITHUB_TOKEN`; anonymous runner-IP calls hit the shared 60 req/hr rate limit and 403), so a forced run picks up and commits new upstream releases
+- `update.py` still runs first (upstream is a public GitLab project; anonymous API calls suffice, `GITLAB_TOKEN` is optional), so a forced run picks up and commits new upstream releases
 - Recipes are built regardless of whether the spec changed
 - If no spec diff exists, no empty commit is created; the step logs this and the COPR build submits from current HEAD
 - A separate `force_update` input forces `update.py` regeneration for the *current* version (`--force` locally): needed when a detector fix (e.g. missing `kf6-ki18n-devel` for 1.4) must be regenerated into the spec without an upstream version change
@@ -88,7 +90,7 @@ BuildRequires:  qt6-qttools-devel
 
 ```bash
 python3 -m py_compile recipes/kiri/update.py
-python3 recipes/kiri/update.py  # should say "Kiri is already up to date (1.3)."
+python3 recipes/kiri/update.py  # should say "Kiri is already up to date (1.7.1)."
 git diff recipes/kiri/kiri.spec
 ```
 

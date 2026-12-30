@@ -1,6 +1,6 @@
 # copr — COPR recipe maintenance
 
-This repository packages [Kiri](https://github.com/SeniorMatt/kiri) (scrollable tiling for KDE Plasma) for COPR. It is a single-recipe repo.
+This repository packages [Kiri](https://gitlab.com/SeniorMatthew/kiri) (scrollable tiling for KDE Plasma) for COPR. It is a single-recipe repo.
 
 ## Structure
 
@@ -76,7 +76,7 @@ See `.skills/copr-recipe-maintenance/SKILL.md` for the complete maintenance play
 
 This project uses the MCP ai-memory store (`ai-memory` server) to persist context across sessions. Use `memory_store` to save important findings (spec changes, build errors, upstream release notes) and `memory_search` / `memory_list` to retrieve them later. Store key facts such as:
 
-- The current packaged upstream version (`1.3`) and its Source0/checksum
+- The current packaged upstream version (`1.7.1`, from GitLab `SeniorMatthew/kiri`) and its Source0/checksum
 - Build fixes applied (e.g., missing `kcm_kiri.so` in `%files`, `kf6-kglobalaccel-devel`/`kf6-kxmlgui-devel` BuildRequires)
 - CI `force` input behavior on `check-upstream.yml`
 - Any pending issues or next steps before pushing to `origin/main`

@@ -105,6 +105,9 @@ from pathlib import Path
 
 REPOSITORY = "<owner>/<repo>"
 API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+# GitLab upstreams differ: GET https://gitlab.com/api/v4/projects/<owner>%2F<repo>/releases
+# and take the tarball from assets.links[] (link_type=package, direct_asset_url),
+# not assets[]/browser_download_url. See recipes/kiri/update.py for a worked example.
 SPEC = Path(__file__).resolve().parent / "<pkg>.spec"
 
 # ... (fetch_json, download, replace_once helpers) ...

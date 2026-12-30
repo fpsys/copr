@@ -35,9 +35,10 @@ jobs:
       - name: Check upstream releases and update RPM specs
         id: update
         env:
-          # Authenticated GitHub API calls avoid the 60 req/hr anonymous
-          # rate limit shared across GitHub-hosted runner IPs (403s).
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Upstream is a public GitLab project; anonymous API calls are
+          # enough for the daily check. GITLAB_TOKEN (read_api scope) is
+          # optional, only needed if anonymous limits ever bite.
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           # When true, update.py regenerates BuildRequires/%check/%files
           # even if the upstream version already matches the spec, so
           # detector fixes commit a diff without a version bump.
